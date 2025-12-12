@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Jeu d'Histoire — Musée</title>
+    <style>
+        /* Reset & base */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+               background: #f7f4ef; color: #222; line-height: 1.5; }
+
+        header { background:#2c3e50; color:#fff; padding:18px 10px; text-align:center; }
+        header h1 { font-size:24px; margin-bottom:6px; }
+        nav ul { list-style:none; display:flex; gap:20px; justify-content:center; }
+        nav a { color:#ecf0f1; text-decoration:none; font-weight:600; }
+        nav a:hover { color:#f39c12; }
+
+        main { padding: 24px 12px; max-width:1100px; margin: 0 auto; }
+
+        .section { padding: 30px 12px; background: #fff; border-radius:10px; margin-bottom:18px;
+                  box-shadow: 0 6px 20px rgba(0,0,0,0.06); }
+        .section h2 { color:#2c3e50; margin-bottom:10px; }
+        .section p { max-width:760px; margin-bottom:12px; }
+
+        .btn { display:inline-block; padding:10px 18px; background:#f39c12; color:#fff; border:none;
+               border-radius:8px; cursor:pointer; font-weight:600; margin:6px 4px; }
+        .btn:hover { background:#d35400; }
+
+        .hidden { display:none !important; }
+
+        /* Quiz area */
+        #quiz-container p { font-size:18px; margin-bottom:12px; }
+        #quiz-container .btn { width:100%; text-align:left; padding:12px; margin-bottom:8px; }
+
+        /* Museum grid */
+        #museum-container { display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+                           gap:14px; margin-top:12px; }
+        .artifact-card { background:#fff; border-radius:12px; padding:10px; text-align:center;
+                          box-shadow: 0 4px 14px rgba(0,0,0,0.08); cursor:pointer; transition: transform .18s; }
+        .artifact-card:hover { transform: translateY(-6px); }
+        .artifact-thumb { width:100%; height:110px; object-fit:cover; border-radius:8px; margin-bottom:8px; }
+        .artifact-emoji { font-size:34px; margin-bottom:6px; }
+
+        /* Popup */
+        #artifact-popup { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+                          background: rgba(0,0,0,0.6); padding:20px; z-index:9999; }
+        #popup-box { background:#fff; width:95%; max-width:880px; border-radius:12px; padding:18px;
+                     display:grid; grid-template-columns: 1fr 1fr; gap:14px; align-items:start; }
+        #popup-left img { width:100%; height:100%; object-fit:cover; border-radius:10px; }
+        #popup-right h3 { margin-bottom:8px; color:#2c3e50; }
+        #popup-right .desc { font-size:15px; color:#333; white-space:pre-wrap; }
+        .close-btn { position:absolute; top:18px; right:20px; background:#e74c3c; border:none; color:#fff;
+                     padding:8px 10px; border-radius:8px; cursor:pointer; font-weight:700; }
+        @media (max-width:800px) {
+            #popup-box { grid-template-columns: 1fr; }
+            #popup-left { order: -1; }
+        }
+
+        footer { margin-top:18px; text-align:center; padding:12px; color:#fff; background:#2c3e50; border-radius:8px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Jeu d'Histoire</h1>
+    <nav>
+        <ul>
+            <li><a href="#afrique" onclick="showSection('afrique')">Peuples Africains</a></li>
+            <li><a href="#guerres" onclick="showSection('guerres')">Grandes Guerres</a></li>
+            <li><a href="#museum" onclick="showSection('museum')">Musée</a></li>
+        </ul>
+    </nav>
+</header>
+
+<main>
+    <!-- Peuples Africains -->
+    <section id="afrique" class="section">
+        <h2>Peuples Africains</h2>
+        <p>Explore les civilisations africaines (Mali, Kongo, Ashanti...) et débloque des artefacts en répondant aux questions.</p>
+        <button class="btn" onclick="startQuiz('afrique')">Commencer le quiz — Peuples Africains</button>
+    </section>
+
+    <!-- Grandes Guerres -->
+    <section id="guerres" class="section">
+        <h2>Grandes Guerres</h2>
+        <p>Découvre la participation des Africains aux conflits mondiaux et débloque des objets historiques.</p>
+        <button class="btn" onclick="startQuiz('guerres')">Commencer le quiz — Grandes Guerres</button>
+    </section>
+
+    <!-- Musée virtuel -->
+    <section id="museum" class="section">
+        <h2>Musée Virtuel</h2>
+        <p>Visualise les artefacts et personnages historiques que tu as collectés. Tu peux aussi afficher tous les artefacts pour explorer.</p>
+        <button class="btn" onclick="showMuseum()">Entrer dans le musée</button>
+        <button class="btn" onclick="showMuseum(true)">Afficher tous (démonstration)</button>
+
+        <div id="museum-container"></div>
+    </section>
+
+    <!-- Zone de quiz -->
+    <section id="quiz-section" class="section hidden">
+        <h2 id="quiz-title">Quiz</h2>
+        <div id="quiz-container"></div>
+        <div style="display:flex; justify-content:space-between; gap:8px; margin-top:12px;">
+            <button class="btn" onclick="nextQuestion()">Suivant</button>
+            <button class="btn" onclick="endQuizEarly()">Terminer</button>
+        </div>
+    </section>
+</main>
+
+<!-- Popup d'info artefact (masqué au départ) -->
+<div id="artifact-popup" class="hidden" style="display:none;">
+    <div id="popup-box">
+        <div id="popup-left">
+            <img id="popup-image" src="" alt="Image de l'artefact">
+        </div>
+        <div id="popup-right">
+            <button class="close-btn" onclick="closePopup()">Fermer</button>
+            <h3 id="popup-title"></h3>
+            <div class="desc" id="popup-description"></div>
+            <div style="margin-top:12px;">
+                <button class="btn" onclick="closePopup()">Fermer</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer>
+    &copy; 2025 Jeu d'Histoire BY Kouakou Koffi Jean Fabien  — Tous droits réservés
+</footer>
+
+<script>
+/* ====================================================
+   ARTEFACTS DÉTAILLÉS (images URL + descriptions riches)
+   ==================================================== */
+const artifacts = {
+    afrique: [
+        {
+            id: "mansa",
+            name: "Mansa Musa",
+            emoji: "👑",
+            img: "https://image.noelshack.com/fichiers/2025/50/5/1765572038-screenshot-20251212-203950.jpg",
+    description:
+`Mansa Musa (1280 – 1337)
+Empereur du Mali, considéré comme l’un des hommes les plus riches de l’histoire. 
+Il a transformé Tombouctou en un centre d’apprentissage et de commerce.
+
+Faits importants :
+- Pèlerinage à La Mecque (1324) qui a renforcé les liens culturels et économiques.
+- Financement d'universités, mosquées et bibliothèques.
+- Favorisa le commerce transsaharien : or, sel, esclaves, étoffes.`
+        },
+        {
+            id: "tombouctou",
+            name: "Manuscrits de Tombouctou",
+            emoji: "📚",
+            img: "https://image.noelshack.com/fichiers/2025/50/5/1765572885-screenshot-20251212-204538.jpg",
+            description:
+`Les Manuscrits de Tombouctou
+Collection de milliers de documents (700+ ans) traitant de droit, médecine, astronomie, mathématiques, théologie et histoire.
+
+Pourquoi c'est important :
+- Prouvent l'existence de centres intellectuels africains médiévaux.
+- Témoignent d'une tradition savante et d'une bibliothèque importante.`
+        },
+        {
+            id: "kongo",
+            name: "Royaume du Kongo",
+            emoji: "🪆",
+            img: "https://image.noelshack.com/fichiers/2025/50/5/1765572737-screenshot-20251212-204659.jpg",
+            description:
+`Royaume du Kongo (XIVe–XIXe siècle)
+Réputé pour son art (nkisi, masques, sculptures en bronze et ivoire).
+
+Points clés :
+- Échanges diplomatiques avec le Portugal dès le XVe siècle.
+- Art riche en symboliques religieuses et politiques.`
+        },
+
+        {
+            id: "soundiata",
+            name: "Soundiata Keïta",
+            emoji: "🛡️",
+            img: "https://image.noelshack.com/fichiers/2025/50/5/1765572510-screenshot-20251212-204802.jpg",
+    description:
+`Soundiata Keïta (c.1190–1255)
+Fondateur de l'Empire du Mali, héros nationalisé dans l'épopée mandingue.
+
+Faits :
+- A uni plusieurs peuples d'Afrique de l'Ouest.
+- Son règne jeta les bases du pouvoir malien médiéval.`
+        },
+
+        {
+            id: "nzinga",
+            name: "Reine Nzinga",
+            emoji: "🗡️",
+            img: "https://image.noelshack.com/fichiers/2025/50/5/1765573312-screenshot-20251212-205657.jpg",
+            description:
+`Reine Nzinga (1583–1663)
+Reine du Ndongo et Matamba (actuel Angola) célèbre pour sa résistance contre les Portugais.
+
+Faits :
+- Diplomate et stratège militaire.
+- Figure de la résistance anti-coloniale.`
+        }
+    ],
+
+    guerres: [
+        {
+            id: "tirailleur",
+            name: "Tirailleurs Sénégalais",
+            emoji: "🎖️",
+            img: "https://image.noelshack.com/fichiers/2025/50/5/1765573320-screenshot-20251212-205835.jpg",
+            description:
+`Les Tirailleurs Sénégalais constituaient un corps d'infanterie de l'Armée coloniale française,
+créé en 1857 par décret de Napoléon III à l’initiative de Louis Faidherbe.
+
+Points :
+- Présents sur de nombreux fronts européens.
+- Leur engagement a été crucial mais longtemps oublié dans les récits officiels.`
+        },
+        {
+            id: "medaille",
+            name: "Médaille Militaire / Croix de guerre",
+            emoji: "🏅",
+            img: "https://image.noelshack.com/fichiers/2025/50/5/1765574010-screenshot-20251212-205939.jpg",
+            description:
+`Médaille & Croix de guerre
+Décorations attribuées pour bravoure et actions remarquables en temps de guerre.
+
+Symbolique :
+- Honneur, reconnaissance et mémoire des combattants.`
+        },
+        {
+            id: "ethiopie1935",
+            name: "Résistance Éthiopienne (1935)",
+            emoji: "🛡️",
+            img: "https://image.noelshack.com/fichiers/2025/50/5/1765573332-screenshot-20251212-210107.jpg",
+            description:
+`Invasion italienne de 1935
+L'Éthiopie a résisté à l'agression italienne en 1935-36 ; un épisode important de l'histoire moderne africaine.`
+        }
+    ]
+};
+
+/* ====================================================
+   QUIZ (questions, réponses, artefact débloqué)
+   ==================================================== */
+const quizzes = {
+    afrique: [
+        { question: "Quel empire africain était célèbre pour son or ?", options: ["Empire du Mali", "Royaume du Kongo", "Empire Songhaï"], answer: "Empire du Mali", artifact: "mansa" },
+        { question: "Qui était Mansa Musa ?", options: ["Roi du Mali", "Explorateur", "Guerrier Zoulou"], answer: "Roi du Mali", artifact: "mansa" },
+        { question: "La ville de Tombouctou était connue pour :", options: ["Ses pyramides", "Ses manuscrits", "Ses mines de fer"], answer: "Ses manuscrits", artifact: "tombouctou" },
+        { question: "Quel royaume africain était célèbre pour ses bronzes ?", options: ["Kongo", "Benin", "Ashanti"], answer: "Benin", artifact: "kongo" },
+        { question: "Quel peuple était dirigé par Shaka ?", options: ["Zoulous", "Masai", "Peuls"], answer: "Zoulous", artifact: "kongo" },
+        { question: "Le fleuve Niger traverse principalement :", options: ["L’Afrique du Nord", "L’Afrique de l’Ouest", "L’Afrique de l’Est"], answer: "L’Afrique de l’Ouest", artifact: "tombouctou" },
+        { question: "Le royaume Ashanti se trouve dans l’actuel :", options: ["Ghana", "RD Congo", "Sénégal"], answer: "Ghana", artifact: "kongo" },
+        { question: "Sonni Ali était un roi de :", options: ["Mali", "Songhaï", "Éthiopie"], answer: "Songhaï", artifact: "mansa" },
+        { question: "Les Dogons étaient connus pour :", options: ["Le commerce du sel", "L'astronomie", "La navigation"], answer: "L'astronomie", artifact: "tombouctou" },
+        { question: "Le royaume du Kongo avait des relations diplomatiques avec :", options: ["Le Portugal", "La Chine", "L’Allemagne"], answer: "Le Portugal", artifact: "kongo" },
+        { question: "La reine Nzinga a résisté contre :", options: ["Les Portugais", "Les Français", "Les Ottomans"], answer: "Les Portugais", artifact: "nzinga" },
+        { question: "L’empire du Ghana était riche grâce à :", options: ["L'or", "Le coton", "Les épices"], answer: "L'or", artifact: "mansa" },
+        { question: "Les Touaregs sont un peuple :", options: ["Saharien", "Équatorial", "Côtier"], answer: "Saharien", artifact: "tombouctou" },
+        { question: "La capitale de l'empire du Mali était :", options: ["Gao", "Niani", "Kano"], answer: "Niani", artifact: "mansa" },
+        { question: "Quel peuple est célèbre pour ses sculptures en pierre ?", options: ["Zimbabwe", "Soudanais", "Libyens"], answer: "Zimbabwe", artifact: "kongo" },
+        { question: "L’empire Songhaï s'est développé autour de :", options: ["Gao", "Tripoli", "Johannesburg"], answer: "Gao", artifact: "mansa" },
+        { question: "Les Ashantis utilisaient l'or pour :", options: ["Leur monnaie", "Leurs bijoux sacrés", "Construire des temples"], answer: "Leurs bijoux sacrés", artifact: "kongo" },
+        { question: "Quel pays possède les pyramides de Méroé ?", options: ["Soudan", "Égypte", "Ethiopie"], answer: "Soudan", artifact: "tombouctou" },
+        { question: "Les conduits de sel étaient surtout contrôlés par :", options: ["Le Mali", "Le Maroc", "L’Éthiopie"], answer: "Le Mali", artifact: "mansa" },
+        { question: "Le royaume du Bénin est célèbre pour :", options: ["Ses bronzes", "Ses temples", "Ses mines d’argent"], answer: "Ses bronzes", artifact: "kongo" }
+    ],
+
+    guerres: [
+        { question: "Quelle guerre mondiale a commencé en 1914 ?", options: ["Première Guerre mondiale", "Seconde Guerre mondiale", "Guerre froide"], answer: "Première Guerre mondiale", artifact: "tirailleur" },
+        { question: "Les colonies africaines ont participé à :", options: ["Les deux guerres mondiales", "Aucune", "Seulement à la seconde"], answer: "Les deux guerres mondiales", artifact: "tirailleur" },
+        { question: "Comment appelait-on les soldats africains dans l’armée française ?", options: ["Les tirailleurs", "Les fantassins", "Les centurions"], answer: "Les tirailleurs", artifact: "tirailleur" },
+        { question: "Quel pays européen a colonisé le plus de territoires en Afrique ?", options: ["France", "Belgique", "Portugal"], answer: "France", artifact: "medaille" },
+        { question: "La Seconde Guerre mondiale s'est terminée en :", options: ["1945", "1940", "1939"], answer: "1945", artifact: "medaille" },
+        { question: "Quelle invention a transformé les guerres mondiales ?", options: ["Le char", "La montgolfière", "La catapulte"], answer: "Le char", artifact: "medaille" },
+        { question: "Quel pays africain était une colonie italienne ?", options: ["Libye", "Ghana", "Congo"], answer: "Libye", artifact: "tirailleur" },
+        { question: "Durant la Seconde Guerre mondiale, l’Afrique servait surtout de :", options: ["Terrain stratégique", "Zone neutre", "Zone forestière"], answer: "Terrain stratégique", artifact: "medaille" },
+        { question: "Quel pays africain fut envahi par l’Italie en 1935 ?", options: ["Éthiopie", "Mali", "Kenya"], answer: "Éthiopie", artifact: "ethiopie1935" },
+        { question: "Les troupes alliées ont débarqué en Afrique du Nord en :", options: ["1942", "1918", "1945"], answer: "1942", artifact: "tirailleur" },
+        { question: "Les tirailleurs venaient principalement de :", options: ["Afrique de l’Ouest", "Maghreb", "Afrique australe"], answer: "Afrique de l’Ouest", artifact: "tirailleur" },
+        { question: "Qui était Adolf Hitler ?", options: ["Leader nazi", "Empereur africain", "Général français"], answer: "Leader nazi", artifact: "medaille" },
+        { question: "La Première Guerre mondiale a provoqué :", options: ["Des millions de morts", "Peu de combats", "Une victoire africaine"], answer: "Des millions de morts", artifact: "tirailleur" },
+        { question: "Quel pays a utilisé l'arme atomique en 1945 ?", options: ["États-Unis", "URSS", "Japon"], answer: "États-Unis", artifact: "medaille" },
+        { question: "Quel pays africain a largement aidé la France durant les guerres ?", options: ["Sénégal", "Botswana", "Namibie"], answer: "Sénégal", artifact: "tirailleur" },
+        { question: "Comment appelle-t-on la paix de 1919 ?", options: ["Traité de Versailles", "Conférence de Berlin", "Décolonisation"], answer: "Traité de Versailles", artifact: "medaille" },
+        { question: "Que signifie 'colonialisme' ?", options: ["Domination d’un pays sur un autre", "Commerce pacifique", "Union militaire"], answer: "Domination d’un pays sur un autre", artifact: "medaille" },
+        { question: "La Seconde Guerre mondiale débute en :", options: ["1939", "1914", "1942"], answer: "1939", artifact: "medaille" },
+        { question: "Qui étaient les Alliés ?", options: ["France, Angleterre, USA", "Italie, Japon, Allemagne", "Russie, Chine, Égypte"], answer: "France, Angleterre, USA", artifact: "tirailleur" },
+        { question: "Qui étaient les pays de l’Axe ?", options: ["Allemagne, Italie, Japon", "France, Espagne, Portugal", "USA, Chine, Brésil"], answer: "Allemagne, Italie, Japon", artifact: "medaille" }
+    ]
+};
+
+/* ====================================================
+   VARIABLES D'ÉTAT
+   ==================================================== */
+let currentQuiz = [];
+let currentIndex = 0;
+let score = 0;
+let unlockedArtifacts = []; // ids d'artefacts débloqués
+let lastQuizType = null;
+
+/* ====================================================
+   FONCTIONS D'AFFICHAGE / NAVIGATION
+   ==================================================== */
+function showSection(id) {
+    document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('hidden');
+}
+
+function startQuiz(type) {
+    lastQuizType = type;
+    currentQuiz = quizzes[type].slice(); // copie
+    currentIndex = 0;
+    score = 0;
+
+    document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+    document.getElementById('quiz-section').classList.remove('hidden');
+
+    document.getElementById('quiz-title').textContent =
+        type === 'afrique' ? "Quiz : Peuples Africains" : "Quiz : Grandes Guerres";
+
+    showQuestion();
+}
+
+function showQuestion() {
+    const container = document.getElementById('quiz-container');
+    if (!currentQuiz || currentIndex >= currentQuiz.length) {
+        container.innerHTML = "<p>Aucune question disponible.</p>";
+        return;
+    }
+    const q = currentQuiz[currentIndex];
+    container.innerHTML = `<p><strong>Q${currentIndex+1}.</strong> ${q.question}</p>`;
+
+    q.options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.textContent = opt;
+        btn.className = 'btn';
+        btn.style.display = 'block';
+        btn.onclick = () => checkAnswer(opt);
+        container.appendChild(btn);
+    });
+}
+
+function checkAnswer(selected) {
+    const q = currentQuiz[currentIndex];
+    if (!q) return;
+    if (selected === q.answer) {
+        alert("✅ Correct !");
+        score++;
+        if (q.artifact && !unlockedArtifacts.includes(q.artifact)) {
+            unlockedArtifacts.push(q.artifact);
+            alert("🎉 Vous avez débloqué un artefact : " + q.artifact);
+        }
+    } else {
+        alert("❌ Incorrect. La bonne réponse était : " + q.answer);
+    }
+}
+
+function nextQuestion() {
+    currentIndex++;
+    if (currentIndex < currentQuiz.length) {
+        showQuestion();
+    } else {
+        endQuiz();
+    }
+}
+
+function endQuiz() {
+    alert(`🎉 Quiz terminé ! Score : ${score}/${currentQuiz.length}`);
+    // Retour au menu principal (les 3 sections)
+    document.querySelectorAll('main > section').forEach(s => s.classList.remove('hidden'));
+    document.getElementById('quiz-section').classList.add('hidden');
+    // Mise à jour du musée (pour voir nouveaux débloqués)
+    renderMuseum(false);
+}
+
+function endQuizEarly() {
+    if (confirm("Terminer le quiz maintenant ?")) {
+        endQuiz();
+    }
+}
+
+/* ====================================================
+   MUSEE : affichage, demo 'afficher tous' et popup
+   ==================================================== */
+
+/**
+ * showMuseum(all = false)
+ * - all = false : n'affiche que les artefacts débloqués
+ * - all = true  : affiche tous les artefacts (mode démonstration)
+ */
+function showMuseum(all=false) {
+    document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+    document.getElementById('museum').classList.remove('hidden');
+
+    renderMuseum(all);
+}
+
+function renderMuseum(showAll=false) {
+    const container = document.getElementById('museum-container');
+    container.innerHTML = "";
+
+    // fusionner les deux listes
+    const allArtifacts = [...artifacts.afrique, ...artifacts.guerres];
+
+    allArtifacts.forEach(art => {
+        const isUnlocked = unlockedArtifacts.includes(art.id);
+        if (!showAll && !isUnlocked) return; // skip locked unless showAll
+
+        const card = document.createElement('div');
+        card.className = 'artifact-card';
+
+        card.innerHTML = `
+            <img class="artifact-thumb" src="${art.img}" alt="${art.name}">
+            <div class="artifact-emoji">${art.emoji}</div>
+            <strong style="display:block;margin:6px 0;">${art.name}</strong>
+            <div style="font-size:13px;color:${isUnlocked ? 'green' : '#888'};">
+                ${isUnlocked ? 'Débloqué ✔️' : 'Verrouillé 🔒 (afficher tous pour explorer)'}
+            </div>
+        `;
+
+        // si verrouillé, on peut quand même ouvrir la fiche (en lecture) : utile pour demo
+        card.onclick = () => showArtifactInfo(art);
+
+        container.appendChild(card);
+    });
+
+    if (container.children.length === 0) {
+        container.innerHTML = "<p style='font-size:16px;color:#666;'>Aucun artefact débloqué. Fais des quiz pour en débloquer !</p>";
+    }
+}
+
+/* Popup: affiche image + description (HTML safe text) */
+function showArtifactInfo(art) {
+    // si description contient backticks/newlines on utilise textContent? here we set as plain text + line breaks preserved
+    document.getElementById('popup-image').src = art.img || '';
+    document.getElementById('popup-title').innerText = art.name || '';
+    // description may contain newlines, preserve them:
+    document.getElementById('popup-description').innerText = art.description || '';
+    // show popup
+    const popup = document.getElementById('artifact-popup');
+    popup.classList.remove('hidden');
+    popup.style.display = 'flex';
+}
+
+/* Fermeture popup */
+function closePopup() {
+    const popup = document.getElementById('artifact-popup');
+    popup.classList.add('hidden');
+    popup.style.display = 'none';
+}
+
+/* ====================================================
+   INIT: afficher page d'accueil (sections principales)
+   ==================================================== */
+(function init() {
+    // afficher les trois sections de base
+    document.querySelectorAll('main > section').forEach(s => s.classList.remove('hidden'));
+    document.getElementById('quiz-section').classList.add('hidden');
+    // musée vide au départ (aucun artefact débloqué)
+    renderMuseum(false);
+})();
+</script>
+</body>
+</html>
